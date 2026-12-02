@@ -130,6 +130,12 @@ async function index(req, res) {
       [value.sortBy]: value.sortDirection
     }
   });
+
+  if (tasks.length === 0) {
+    return res.status(404).send({
+      message: "user has no tasks"
+    });
+  }
   const totalTasks = await prisma.task.count({
     where: whereClause
   });
