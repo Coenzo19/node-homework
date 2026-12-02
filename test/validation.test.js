@@ -1,10 +1,6 @@
 const {userSchema} = require("../validation/userSchema");
 const {taskSchema, patchTaskSchema} = require("../validation/taskSchema");
 
-// jest.mock("express-xss-sanitizer", () => ({
-//   xss: () => (_req, _res, next) => next()
-// }));
-
 describe("user object validation tests", () => {
   it("1. doesn't permit a trivial password", () => {
     const {error} = userSchema.validate(
@@ -55,7 +51,7 @@ describe("user object validation tests", () => {
     ).toBeDefined();
   });
 
-  it("6.name must be valid(3 to 30 characters", () => {
+  it("6.name must be valid(3 to 30 characters)", () => {
     const {error} = userSchema.validate(
       {name: "ab", email: "bob@sample.com", password: "password123*"},
       {abortEarly: false}

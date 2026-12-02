@@ -34,35 +34,13 @@ module.exports = defineConfig([
 
   {files: ["**/*.{js,mjs,cjs}"], languageOptions: {globals: globals.browser}},
 
-  {
-    files: ["**/*.test.js", "**/*.spec.js", "**/__tests__/**/*.js"],
-
-    plugins: {
-      jest: jestPlugin
-    },
-
-    languageOptions: {
-      globals: {
-        ...globals.jest // Explicitly registers expect, test, describe, etc.
-      }
-    },
-
-    rules: {
-      ...jestPlugin.configs["flat/recommended"].rules,
-
-      "jest/no-disabled-tests": "warn",
-
-      "jest/no-focused-tests": "error"
-    }
-  },
-
   {ignores: ["tdd/**", "lesson9TDD"]},
   {
     // update this to match your test files
-    files: ["**/*.spec.js", "**/*.test.js"],
-    plugins: {jest: pluginJest},
+    files: ["**/*.spec.js", "**/*.test.js","**/__tests__/**/*.js"],
+    plugins: {jest: jestPlugin},
     languageOptions: {
-      globals: pluginJest.environments.globals.globals
+      globals: jestPlugin.environments.globals.globals
     },
     rules: {
       "jest/no-disabled-tests": "warn",
