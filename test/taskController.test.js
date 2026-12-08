@@ -11,9 +11,7 @@ const {
   update,
   deleteTask
 } = require("../controllers/taskController");
-// jest.mock("express-xss-sanitizer", () => ({
-//   xss: () => (_req, _res, next) => next()
-// }));
+
 // a few useful globals
 let user1 = null;
 let user2 = null;
@@ -178,7 +176,7 @@ describe("test getting created tasks", () => {
     expect(saveRes.statusCode).toBe(404);
   });
 });
-describe("test getting created tasks", () => {
+describe("testing the update and delete of tasks", () => {
   it("28. User1 can set the task corresponding to saveTaskId to isCompleted: true.", async () => {
     const req = httpMocks.createRequest({
       body: {

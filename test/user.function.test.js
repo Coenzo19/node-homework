@@ -24,14 +24,18 @@ afterAll(async () => {
 describe("register a user ", () => {
   let saveRes = null; // we'll declare this out here, so that we can reference it in several tests
   let csrfToken = null;
+  let recaptchaToken = process.env.RECAPTCHA_BYPASS;
   it("46. it creates the user entry", async () => {
     const newUser = {
       name: "John Deere",
       email: "jdeere@example.com",
       password: "Pa$$word20"
     };
-
-    saveRes = await agent.post("/api/users/register").send(newUser);
+    console.log(newUser);
+    saveRes = await agent
+      .post("/api/users/register")
+      .set("X-Recaptcha-Test", recaptchaToken)
+      .send(newUser);
 
     expect(saveRes.status).toBe(201);
   });
