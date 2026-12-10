@@ -17,7 +17,9 @@ const {
 } = require("../controllers/taskController");
 const { register, logoff, logon } = require("../controllers/userController");
 const jwtMiddleware = require("../middleware/jwtMiddleware");
-
+jest.mock("express-xss-sanitizer", () => ({
+  xss: () => (_req, _res, next) => next()
+}));
 const cookie = require("cookie");
 function MockResponseWithCookies() {
   const res = httpMocks.createResponse({
