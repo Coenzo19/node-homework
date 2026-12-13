@@ -6,6 +6,7 @@ const prisma = require("../db/prisma");
 const {randomUUID} = require("crypto");
 const jwt = require("jsonwebtoken");
 const {StatusCodes} = require("http-status-codes");
+const {oauth2Client} = require("google-auth-library");
 const cookieFlags = (req) => {
   return {
     httpOnly: true,
@@ -218,5 +219,17 @@ async function show(req, res) {
   }
   return res.status(200).json(user);
 }
+async function googleLogon(req, res, next) {
+  console.log("testing");
+  console.log(req.body);
+  //return res.status(200).send("testing");
+  try {
+    const tokens = await oauth2Client.getToken(req.body.authorizationCode);
+    oauth2Client.setCredentials(tokens);
+    console.log(tokens);
+  } catch (e) {
+    return next(e);
+  }
+}
 
-module.exports = {register, logon, logoff, show};
+module.exports = {register, logon, logoff, show, googleLogon};
