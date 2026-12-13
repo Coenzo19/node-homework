@@ -220,14 +220,13 @@ async function show(req, res) {
   return res.status(200).json(user);
 }
 async function googleLogon(req, res, next) {
-  console.log("testing");
-  console.log(req.body);
   //return res.status(200).send("testing");
   try {
-    const tokens = await oauth2Client.getToken(req.body.authorizationCode);
+    const tokens = await oauth2Client.getToken(req.body.code);
     oauth2Client.setCredentials(tokens);
-    console.log(tokens);
+    return res.status(200).send();
   } catch (e) {
+    console.log(e.message);
     return next(e);
   }
 }
