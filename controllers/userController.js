@@ -6,7 +6,12 @@ const prisma = require("../db/prisma");
 const {randomUUID} = require("crypto");
 const jwt = require("jsonwebtoken");
 const {StatusCodes} = require("http-status-codes");
-const {oauth2Client} = require("google-auth-library");
+const {OAuth2Client} = require("google-auth-library");
+const oAuth2Client = new OAuth2Client(
+  process.env.CLIENT_ID,
+  process.env.CLIENT_SECRET,
+  "postmessage"
+);
 const cookieFlags = (req) => {
   return {
     httpOnly: true,
@@ -221,10 +226,20 @@ async function show(req, res) {
 }
 async function googleLogon(req, res, next) {
   //return res.status(200).send("testing");
+
   try {
-    const tokens = await oauth2Client.getToken(req.body.code);
-    oauth2Client.setCredentials(tokens);
-    return res.status(200).send();
+    const tokens = await oAuth2Client.getToken(req.body.code);
+    //const { tokens } = await oAuth2Client.getToken(req.body.code);
+    console.log(JSON.stringify(tokens, null, 2));
+    // oAuth2Client.setCredentials(tokens);
+    // const ticket = await oAuth2Client.verifyIdToken({
+    //   idToken: tokens.id_token,
+    //   audience: process.env.CLIENT_ID
+    // });
+    // const payload = ticket.getPayload();
+    // console.log(payload);
+    return res.status(200).send(); // just for testing!
+    //return res.status(200).json(payload); // just for testing!
   } catch (e) {
     console.log(e.message);
     return next(e);
