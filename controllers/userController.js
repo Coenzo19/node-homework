@@ -228,6 +228,7 @@ async function googleLogon(req, res, next) {
   //return res.status(200).send("testing");
 
   try {
+    console.log("Code received from frontend:", req.body.code);
     const tokens = await oAuth2Client.getToken(req.body.code);
     //const { tokens } = await oAuth2Client.getToken(req.body.code);
     console.log(JSON.stringify(tokens, null, 2));
