@@ -229,6 +229,8 @@ async function googleLogon(req, res, next) {
 
   try {
     console.log("Code received from frontend:", req.body.code);
+    console.log(process.env.CLIENT_ID);
+    console.log(process.env.CLIENT_SECRET);
     const {tokens} = await googleClient.getToken(req.body.code);
 
     console.log("Tokens received from frontend:", tokens);
@@ -240,9 +242,8 @@ async function googleLogon(req, res, next) {
     const payload = ticket.getPayload();
     console.log(payload);
     return res.status(200).send(); // just for testing!
-    
   } catch (e) {
-    console.log(e.message);
+    console.log(e.response?.data || e.message);
     return next(e);
   }
 }
