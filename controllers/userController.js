@@ -319,11 +319,11 @@ async function googleLogon(req, res, next) {
         csrfToken: setJwtCookie(req, res, result.user)
       });
     }
-    if (user && user.oAuthUser === false) {
-      return res.status(400).json({
-        message: "please log in using the normal login"
-      });
-    }
+    // if (user && user.oAuthUser === false) {
+    //   return res.status(400).json({
+    //     message: "please log in using the normal login"
+    //   });
+    // }
     return res.status(200).json({
       name: user.name,
       email: user.email,
