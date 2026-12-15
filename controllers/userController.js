@@ -266,22 +266,13 @@ async function googleLogon(req, res, next) {
         email: payload.email,
         password: randomUUID()
       };
-      const {error, value} = userSchema.validate(oAuthUser, {
-        abortEarly: false
-      });
-      if (error) {
-        return res.status(400).json({
-          message: "Validation failed",
-          details: error.details
-        });
-      }
 
       const result = await prisma.$transaction(async (tx) => {
         const newUser = await tx.user.create({
           data: {
-            name: value.name,
-            email: value.email,
-            hashedPassword: value.password,
+            name: oAuthUser.name,
+            email: oAuthUser.email,
+            hashedPassword: oAuthUser.password,
             oAuthUser: true
           },
           select: {
