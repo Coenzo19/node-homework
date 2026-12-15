@@ -155,34 +155,37 @@ async function logon(req, res) {
   }
 
   const email = req.body.email.toLowerCase();
+  try {
+    const user = await prisma.user.findUnique({
+      where: {email},
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        hashedPassword: true,
+        oAuthUser: true
+      }
+    });
 
-  const user = await prisma.user.findUnique({
-    where: {email},
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      hashedPassword: true,
-      oAuthUser: true
+    if (user === null || user.oAuthUser === true) {
+      return res.status(401).send();
     }
-  });
+    const goodCredentials = await comparePassword(
+      req.body.password,
+      user.hashedPassword
+    );
+    if (!goodCredentials) {
+      return res.status(401).send();
+    }
 
-  if (user === null || user.oAuthUser === true) {
-    return res.status(401).send();
+    return res.status(200).json({
+      name: user.name,
+      email: user.email,
+      csrfToken: setJwtCookie(req, res, user)
+    });
+  } catch (e) {
+    return res.status(500).json({message: e.message});
   }
-  const goodCredentials = await comparePassword(
-    req.body.password,
-    user.hashedPassword
-  );
-  if (!goodCredentials) {
-    return res.status(401).send();
-  }
-
-  return res.status(200).json({
-    name: user.name,
-    email: user.email,
-    csrfToken: setJwtCookie(req, res, user)
-  });
 }
 
 function logoff(req, res) {
@@ -232,7 +235,6 @@ async function show(req, res) {
 }
 async function googleLogon(req, res, next) {
   try {
-    
     const {tokens} = await googleClient.getToken(req.body.code);
 
     const ticket = await googleClient.verifyIdToken({
@@ -272,7 +274,7 @@ async function googleLogon(req, res, next) {
           details: error.details
         });
       }
-      
+
       const result = await prisma.$transaction(async (tx) => {
         const newUser = await tx.user.create({
           data: {
