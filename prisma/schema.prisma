@@ -12,6 +12,7 @@ model User {
   email           String   @unique @db.VarChar(255)
   name            String   @db.VarChar(30)
   hashedPassword String   @db.VarChar(255) @map("hashed_password")
+  oAuthUser           Boolean @default(false) @map("oAuth_user")
   createdAt      DateTime @default(now()) @db.Timestamp(6) @map("created_at")
   Task           Task[] 
   @@map("users")

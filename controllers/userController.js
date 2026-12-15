@@ -1,4 +1,3 @@
-require("dotenv").config();
 const crypto = require("crypto");
 const util = require("util");
 const scrypt = util.promisify(crypto.scrypt);
@@ -159,10 +158,16 @@ async function logon(req, res) {
 
   const user = await prisma.user.findUnique({
     where: {email},
-    select: {id: true, name: true, email: true, hashedPassword: true}
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      hashedPassword: true,
+      oAuthUser: true
+    }
   });
 
-  if (user === null) {
+  if (user === null || user.oAuthUser === true) {
     return res.status(401).send();
   }
   const goodCredentials = await comparePassword(
@@ -226,25 +231,111 @@ async function show(req, res) {
   return res.status(200).json(user);
 }
 async function googleLogon(req, res, next) {
-  //return res.status(200).send("testing");
-
   try {
-    console.log("Code received from frontend:", req.body.code);
-    console.log(process.env.CLIENT_ID);
-    console.log(process.env.CLIENT_SECRET);
+    
     const {tokens} = await googleClient.getToken(req.body.code);
 
-    console.log("Tokens received from frontend:", tokens);
-    // oAuth2Client.setCredentials(tokens);
     const ticket = await googleClient.verifyIdToken({
       idToken: tokens.id_token,
       audience: process.env.CLIENT_ID
     });
     const payload = ticket.getPayload();
-    console.log(payload);
-    return res.status(200).send(); // just for testing!
+
+    if (!payload.email || !payload.email_verified) {
+      return res.status(400).json({
+        message: "missing email or email verification"
+      });
+    }
+
+    const user = await prisma.user.findUnique({
+      where: {email: payload.email},
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        hashedPassword: true,
+        oAuthUser: true
+      }
+    });
+
+    if (user === null) {
+      const oAuthUser = {
+        name: payload.name,
+        email: payload.email
+      };
+      const {error, value} = userSchema.validate(oAuthUser, {
+        abortEarly: false
+      });
+      if (error) {
+        return res.status(400).json({
+          message: "Validation failed",
+          details: error.details
+        });
+      }
+      
+      const result = await prisma.$transaction(async (tx) => {
+        const newUser = await tx.user.create({
+          data: {
+            name: value.name,
+            email: value.email,
+            hashedPassword: randomUUID(),
+            oAuthUser: true
+          },
+          select: {
+            name: true,
+            email: true,
+            id: true
+          }
+        });
+        const welcomeTasks = [
+          {
+            title: "Complete your profile",
+            userId: newUser.id,
+            priority: "medium"
+          },
+          {title: "Add your first task", userId: newUser.id, priority: "high"},
+          {title: "Explore the app", userId: newUser.id, priority: "low"}
+        ];
+        await tx.task.createMany({
+          data: welcomeTasks
+        });
+
+        const getWelcomeTasks = await tx.task.findMany({
+          where: {
+            title: {
+              in: welcomeTasks.map((t) => t.title)
+            },
+            userId: newUser.id
+          },
+          select: {
+            id: true,
+            title: true,
+            isCompleted: true,
+            userId: true,
+            priority: true
+          }
+        });
+        return {user: newUser, getWelcomeTasks};
+      });
+
+      return res.status(201).json({
+        user: result.user,
+        welcomeTasks: result.getWelcomeTasks,
+        transactionStatus: "success",
+        csrfToken: setJwtCookie(req, res, result.user)
+      });
+    }
+    if (user && user.oAuthUser === false) {
+      return res.status(400).json({
+        message: "please log in using the normal login"
+      });
+    }
+    return res.status(200).json({
+      name: user.name,
+      email: user.email,
+      csrfToken: setJwtCookie(req, res, user)
+    });
   } catch (e) {
-    console.log(e.response?.data || e.message);
     return next(e);
   }
 }
