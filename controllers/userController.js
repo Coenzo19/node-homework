@@ -253,15 +253,12 @@ async function googleLogon(req, res, next) {
       where: {email: payload.email},
       select: {
         id: true,
-        name: true,
-        email: true,
-        hashedPassword: true,
-        oAuthUser: true
+        name: true
       }
     });
 
     if (user === null) {
-      const oAuthUser = {
+      const authUser = {
         name: payload.name,
         email: payload.email,
         password: randomUUID()
@@ -270,9 +267,9 @@ async function googleLogon(req, res, next) {
       const result = await prisma.$transaction(async (tx) => {
         const newUser = await tx.user.create({
           data: {
-            name: oAuthUser.name,
-            email: oAuthUser.email,
-            hashedPassword: oAuthUser.password,
+            name: authUser.name,
+            email: authUser.email,
+            hashedPassword: authUser.password,
             oAuthUser: true
           },
           select: {
@@ -319,14 +316,9 @@ async function googleLogon(req, res, next) {
         csrfToken: setJwtCookie(req, res, result.user)
       });
     }
-    // if (user && user.oAuthUser === false) {
-    //   return res.status(400).json({
-    //     message: "please log in using the normal login"
-    //   });
-    // }
+
     return res.status(200).json({
       name: user.name,
-      email: user.email,
       csrfToken: setJwtCookie(req, res, user)
     });
   } catch (e) {
@@ -335,3 +327,9 @@ async function googleLogon(req, res, next) {
 }
 
 module.exports = {register, logon, logoff, show, googleLogon};
+
+// if (user && user.oAuthUser === false) {
+//   return res.status(400).json({
+//     message: "please log in using the normal login"
+//   });
+// }
