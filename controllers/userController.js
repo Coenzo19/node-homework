@@ -263,7 +263,8 @@ async function googleLogon(req, res, next) {
     if (user === null) {
       const oAuthUser = {
         name: payload.name,
-        email: payload.email
+        email: payload.email,
+        password: randomUUID()
       };
       const {error, value} = userSchema.validate(oAuthUser, {
         abortEarly: false
@@ -280,7 +281,7 @@ async function googleLogon(req, res, next) {
           data: {
             name: value.name,
             email: value.email,
-            hashedPassword: randomUUID(),
+            hashedPassword: value.password,
             oAuthUser: true
           },
           select: {
