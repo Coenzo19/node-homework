@@ -6,6 +6,12 @@ const prisma = require("../db/prisma");
 const {randomUUID} = require("crypto");
 const jwt = require("jsonwebtoken");
 const {StatusCodes} = require("http-status-codes");
+const {OAuth2Client} = require("google-auth-library");
+const googleClient = new OAuth2Client(
+  process.env.CLIENT_ID,
+  process.env.CLIENT_SECRET,
+  "postmessage"
+);
 const cookieFlags = (req) => {
   return {
     httpOnly: true,
@@ -149,28 +155,37 @@ async function logon(req, res) {
   }
 
   const email = req.body.email.toLowerCase();
+  try {
+    const user = await prisma.user.findUnique({
+      where: {email},
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        hashedPassword: true,
+        oAuthUser: true
+      }
+    });
 
-  const user = await prisma.user.findUnique({
-    where: {email},
-    select: {id: true, name: true, email: true, hashedPassword: true}
-  });
+    if (user === null || user.oAuthUser === true) {
+      return res.status(401).send();
+    }
+    const goodCredentials = await comparePassword(
+      req.body.password,
+      user.hashedPassword
+    );
+    if (!goodCredentials) {
+      return res.status(401).send();
+    }
 
-  if (user === null) {
-    return res.status(401).send();
+    return res.status(200).json({
+      name: user.name,
+      email: user.email,
+      csrfToken: setJwtCookie(req, res, user)
+    });
+  } catch (e) {
+    return res.status(500).json({message: e.message});
   }
-  const goodCredentials = await comparePassword(
-    req.body.password,
-    user.hashedPassword
-  );
-  if (!goodCredentials) {
-    return res.status(401).send();
-  }
-
-  return res.status(200).json({
-    name: user.name,
-    email: user.email,
-    csrfToken: setJwtCookie(req, res, user)
-  });
 }
 
 function logoff(req, res) {
@@ -218,5 +233,103 @@ async function show(req, res) {
   }
   return res.status(200).json(user);
 }
+async function googleLogon(req, res, next) {
+  try {
+    const {tokens} = await googleClient.getToken(req.body.code);
 
-module.exports = {register, logon, logoff, show};
+    const ticket = await googleClient.verifyIdToken({
+      idToken: tokens.id_token,
+      audience: process.env.CLIENT_ID
+    });
+    const payload = ticket.getPayload();
+
+    if (!payload.email || !payload.email_verified) {
+      return res.status(400).json({
+        message: "missing email or email verification"
+      });
+    }
+
+    const user = await prisma.user.findUnique({
+      where: {email: payload.email},
+      select: {
+        id: true,
+        name: true
+      }
+    });
+
+    if (user === null) {
+      const authUser = {
+        name: payload.name,
+        email: payload.email,
+        password: randomUUID()
+      };
+
+      const result = await prisma.$transaction(async (tx) => {
+        const newUser = await tx.user.create({
+          data: {
+            name: authUser.name,
+            email: authUser.email,
+            hashedPassword: authUser.password,
+            oAuthUser: true
+          },
+          select: {
+            name: true,
+            email: true,
+            id: true
+          }
+        });
+        const welcomeTasks = [
+          {
+            title: "Complete your profile",
+            userId: newUser.id,
+            priority: "medium"
+          },
+          {title: "Add your first task", userId: newUser.id, priority: "high"},
+          {title: "Explore the app", userId: newUser.id, priority: "low"}
+        ];
+        await tx.task.createMany({
+          data: welcomeTasks
+        });
+
+        const getWelcomeTasks = await tx.task.findMany({
+          where: {
+            title: {
+              in: welcomeTasks.map((t) => t.title)
+            },
+            userId: newUser.id
+          },
+          select: {
+            id: true,
+            title: true,
+            isCompleted: true,
+            userId: true,
+            priority: true
+          }
+        });
+        return {user: newUser, getWelcomeTasks};
+      });
+
+      return res.status(201).json({
+        user: result.user,
+        welcomeTasks: result.getWelcomeTasks,
+        transactionStatus: "success",
+        csrfToken: setJwtCookie(req, res, result.user)
+      });
+    }
+
+    return res.status(200).json({
+      name: user.name,
+      csrfToken: setJwtCookie(req, res, user)
+    });
+  } catch (e) {
+    return next(e);
+  }
+}
+
+module.exports = {register, logon, logoff, show, googleLogon};
+
+// if (user && user.oAuthUser === false) {
+//   return res.status(400).json({
+//     message: "please log in using the normal login"
+//   });
+// }

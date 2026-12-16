@@ -224,6 +224,55 @@ async function update(req, res, next) {
   }
 }
 
+async function updateTasks(req, res, next) {
+  const whereClause = {userId: req.user.id};
+  const dateFilter = {};
+  const {error: pError, value: pValue} = patchTaskSchema.validate(req.body, {
+    abortEarly: false
+  });
+  const {error: qError, value: qValue} = querySchema.validate(req.query, {
+    abortEarly: false
+  });
+  if (pError) {
+    return res.status(400).json({
+      message: pError.message
+    });
+  }
+  if (qError) {
+    return res.status(400).json({
+      message: qError.message
+    });
+  }
+  if (qValue.isCompleted !== undefined) {
+    whereClause.isCompleted = qValue.isCompleted;
+  }
+  if (qValue.priority) {
+    whereClause.priority = qValue.priority;
+  }
+  if (qValue.min_date) {
+    dateFilter.gte = qValue.min_date;
+  }
+  if (qValue.max_date) {
+    dateFilter.lte = qValue.max_date;
+  }
+  if (Object.keys(dateFilter).length !== 0) {
+    whereClause.createdAt = dateFilter;
+  }
+  try {
+    const updatedTasks = await prisma.task.updateManyAndReturn({
+      where: whereClause,
+      data: pValue
+    });
+
+    return res.status(200).json({
+      total: updatedTasks.length,
+      updatedTasks: updatedTasks
+    });
+  } catch (e) {
+    return next(e);
+  }
+}
+
 async function deleteTask(req, res, next) {
   const taskId = parseInt(req.params?.id);
   if (Number.isNaN(taskId)) {
@@ -253,4 +302,66 @@ async function deleteTask(req, res, next) {
   }
 }
 
-module.exports = {create, index, show, update, deleteTask, bulkCreate};
+async function deleteTasks(req, res, next) {
+  const whereClause = {userId: req.user.id};
+  const dateFilter = {};
+  const {error, value} = querySchema.validate(req.query, {
+    abortEarly: false
+  });
+  if (error) {
+    return res.status(400).json({
+      message: error.message
+    });
+  }
+  if (value.isCompleted !== undefined) {
+    whereClause.isCompleted = value.isCompleted;
+  }
+  if (value.priority) {
+    whereClause.priority = value.priority;
+  }
+  if (value.min_date) {
+    dateFilter.gte = value.min_date;
+  }
+  if (value.max_date) {
+    dateFilter.lte = value.max_date;
+  }
+  if (Object.keys(dateFilter).length !== 0) {
+    whereClause.createdAt = dateFilter;
+  }
+  try {
+    const result = await prisma.$transaction(async (tx) => {
+      const deletedTasks = await tx.task.findMany({
+        where: whereClause
+      });
+
+      const count = await tx.task.deleteMany({
+        where: whereClause
+      });
+
+      return {deletedTasks, count};
+    });
+
+    if (result.deletedTasks.length === 0) {
+      return res.status(200).json({
+        message: "no tasks to delete"
+      });
+    }
+    return res.status(200).json({
+      deletedTasks: result.deletedTasks,
+      total: result.count
+    });
+  } catch (e) {
+    return next(e);
+  }
+}
+
+module.exports = {
+  create,
+  index,
+  show,
+  update,
+  deleteTask,
+  bulkCreate,
+  updateTasks,
+  deleteTasks
+};
