@@ -327,9 +327,3 @@ async function googleLogon(req, res, next) {
 }
 
 module.exports = {register, logon, logoff, show, googleLogon};
-
-// if (user && user.oAuthUser === false) {
-//   return res.status(400).json({
-//     message: "please log in using the normal login"
-//   });
-// }
