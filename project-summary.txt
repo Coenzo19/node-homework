@@ -1,1 +1,7 @@
 https://node-homework-9ymm.onrender.com/
+
+I added a OAuth Authentication with Google.
+It allows users to login using google when they click the Logon with google button.
+It enables users to login with google if they have a googgle account and if they don't they will be registered instead 
+following a similar process with the normal register flow and a placeholder password will be given. It's difficult to test this as you need 
+to have the render backend running,spin the frontend up and have a real google account that is enabled on my google cloud console for testing.
